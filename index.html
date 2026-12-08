@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Feeder → DTR → Consumer Network Mapper</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root{
+    --bg:#f4f6f8;
+    --panel:#ffffff;
+    --border:#d7dce1;
+    --text:#1f2a33;
+    --muted:#6b7682;
+    --accent:#2563eb;
+    --accent-dark:#1d4ed8;
+    --danger:#dc2626;
+    --success:#15803d;
+    --radius:8px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  header{
+    background:#111827;
+    color:#fff;
+    padding:14px 20px;
+  }
+  header h1{
+    margin:0;
+    font-size:18px;
+    font-weight:600;
+  }
+  header p{
+    margin:4px 0 0;
+    font-size:12.5px;
+    color:#9ca3af;
+  }
+  nav.tabs{
+    display:flex;
+    gap:4px;
+    background:#1f2937;
+    padding:0 16px;
+  }
+  nav.tabs button{
+    background:none;
+    border:none;
+    color:#cbd5e1;
+    padding:10px 16px;
+    font-size:14px;
+    cursor:pointer;
+    border-bottom:3px solid transparent;
+  }
+  nav.tabs button.active{
+    color:#fff;
+    border-bottom-color:var(--accent);
+    font-weight:600;
+  }
+  main{
+    padding:18px;
+    max-width:1400px;
+    margin:0 auto;
+  }
+  .panel{
+    display:none;
+  }
+  .panel.active{
+    display:block;
+  }
+  .grid3{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:16px;
+  }
+  @media (max-width:980px){
+    .grid3{grid-template-columns:1fr;}
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px;
+  }
+  .card h2{
+    margin:0 0 10px;
+    font-size:15px;
+  }
+  .card .sub{
+    font-size:12px;
+    color:var(--muted);
+    margin:-6px 0 10px;
+  }
+  label{
+    display:block;
+    font-size:12.5px;
+    font-weight:600;
+    margin:8px 0 3px;
+  }
+  input[type=text], input[type=number], select{
+    width:100%;
+    padding:7px 8px;
+    border:1px solid var(--border);
+    border-radius:6px;
+    font-size:13.5px;
+  }
+  textarea{
+    width:100%;
+    padding:7px 8px;
+    border:1px solid var(--border);
+    border-radius:6px;
+    font-size:12px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    resize:vertical;
+  }
+  .row2{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+  }
+  button{
+    cursor:pointer;
+    border-radius:6px;
+    border:1px solid var(--border);
+    background:#fff;
+    padding:8px 12px;
+    font-size:13.5px;
+  }
+  button.primary{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#fff;
+    font-weight:600;
+  }
+  button.primary:hover{background:var(--accent-dark);}
+  button.secondary{
+    background:#eef2ff;
+    border-color:#c7d2fe;
+    color:var(--accent-dark);
+    font-weight:600;
+  }
+  button.danger-link{
+    background:none;
+    border:none;
+    color:var(--danger);
+    padding:2px 4px;
+    font-size:12px;
+    text-decoration:underline;
+  }
+  .add-btn{
+    margin-top:10px;
+    width:100%;
+  }
+  .error-text{
+    color:var(--danger);
+    font-size:12px;
+    margin-top:6px;
+    min-height:14px;
+  }
+  .success-text{
+    color:var(--success);
+    font-size:12px;
+    margin-top:6px;
+    min-height:14px;
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+    font-size:12.5px;
+  }
+  th, td{
+    text-align:left;
+    padding:5px 6px;
+    border-bottom:1px solid var(--border);
+  }
+  th{color:var(--muted); font-weight:600;}
+  .empty-note{
+    font-size:12px;
+    color:var(--muted);
+    padding:8px 0;
+  }
+  .bulk-section{
+    margin-top:16px;
+    padding-top:12px;
+    border-top:1px dashed var(--border);
+  }
+  .bulk-section h3{
+    margin:0 0 4px;
+    font-size:13px;
+  }
+  .bulk-section .sub{
+    margin:0 0 8px;
+  }
+  .bulk-section pre{
+    background:#f4f6f8;
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:6px 8px;
+    font-size:11px;
+    margin:0 0 8px;
+    white-space:pre-wrap;
+    color:var(--muted);
+  }
+  .submit-bar{
+    margin-top:18px;
+    display:flex;
+    gap:10px;
+    align-items:center;
+    flex-wrap:wrap;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px;
+  }
+  .submit-bar input[type=text]{
+    flex:1;
+    min-width:220px;
+  }
+  .submit-error{
+    color:var(--danger);
+    font-size:13px;
+    width:100%;
+  }
+  #map, #googleMap, #mapplsMap{
+    height:70vh;
+    width:100%;
+    border-radius:var(--radius);
+    border:1px solid var(--border);
+  }
+  .map-toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:10px;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .legend{
+    display:flex;
+    gap:16px;
+    font-size:12.5px;
+    color:var(--muted);
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  .legend span.sw{
+    display:inline-block;
+    width:12px;
+    height:12px;
+    margin-right:4px;
+    vertical-align:middle;
+  }
+  .legend .l-feeder{background:#555; transform:rotate(45deg); display:inline-block; width:10px; height:10px;}
+  .legend .l-dtr{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:10px solid #555; display:inline-block;}
+  .legend .l-consumer{background:#555; border-radius:50%; width:10px; height:10px; display:inline-block;}
+  .history-list{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .history-item{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:10px 14px;
+  }
+  .history-item .meta b{display:block; font-size:14px;}
+  .history-item .meta span{font-size:12px; color:var(--muted);}
+  .history-actions{display:flex; gap:8px;}
+  .distance-tooltip{
+    font-size:11.5px;
+    font-weight:600;
+    padding:2px 6px;
+  }
+  .no-map-note{
+    font-size:13px;
+    color:var(--muted);
+    background:#fff8e1;
+    border:1px solid #f1d98b;
+    padding:10px 14px;
+    border-radius:var(--radius);
+    margin-bottom:12px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Feeder → DTR → Consumer Network Mapper</h1>
+  <p>Enter feeders, DTRs and consumers one by one, or paste many rows at once. A Feeder is optional — you can plot just DTR → Consumer. Every plot is saved to history.</p>
+</header>
+
+<nav class="tabs">
+  <button id="tabBtn-entry" class="active" onclick="switchTab('entry')">1. Data Entry</button>
+  <button id="tabBtn-map" onclick="switchTab('map')">2. Map</button>
+  <button id="tabBtn-history" onclick="switchTab('history')">3. History</button>
+</nav>
+
+<main>
+
+  <!-- DATA ENTRY PANEL -->
+  <section id="panel-entry" class="panel active">
+    <div class="grid3">
+
+      <!-- Feeder -->
+      <div class="card">
+        <h2>Feeder <span style="font-weight:400; color:var(--muted); font-size:12px;">(optional level)</span></h2>
+        <div class="sub">Top level. Skip this entirely if you only want to plot DTR → Consumer.</div>
+        <label>Feeder Name / Code</label>
+        <input type="text" id="feederName" placeholder="e.g. FDR-01" />
+        <div class="row2">
+          <div>
+            <label>Latitude</label>
+            <input type="number" step="any" id="feederLat" placeholder="e.g. 28.6139" />
+          </div>
+          <div>
+            <label>Longitude</label>
+            <input type="number" step="any" id="feederLng" placeholder="e.g. 77.2090" />
+          </div>
+        </div>
+        <div class="error-text" id="feederError"></div>
+        <button class="primary add-btn" onclick="addFeeder()">+ Add Feeder</button>
+
+        <table id="feederTable">
+          <thead><tr><th>Name</th><th>Lat</th><th>Lng</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-note" id="feederEmptyNote">No feeders added yet.</div>
+
+        <div class="bulk-section">
+          <h3>Bulk Paste Feeders</h3>
+          <div class="sub">One row per line. Paste straight from Excel/Sheets (tab-separated) or type comma-separated.</div>
+          <pre>Name, Latitude, Longitude
+
+FDR-01, 28.6139, 77.2090
+FDR-02, 28.7041, 77.1025</pre>
+          <textarea id="feederBulk" rows="4" placeholder="FDR-01, 28.6139, 77.2090&#10;FDR-02, 28.7041, 77.1025"></textarea>
+          <button class="secondary add-btn" onclick="bulkAddFeeders()">Parse &amp; Add All Feeders</button>
+          <div class="error-text" id="feederBulkResult"></div>
+        </div>
+      </div>
+
+      <!-- DTR -->
+      <div class="card">
+        <h2>DTR (Distribution Transformer)</h2>
+        <div class="sub">A DTR can belong to a feeder, or stand alone with no feeder.</div>
+        <label>DTR Name / Code</label>
+        <input type="text" id="dtrName" placeholder="e.g. DTR-101" />
+        <div class="row2">
+          <div>
+            <label>Latitude</label>
+            <input type="number" step="any" id="dtrLat" placeholder="e.g. 28.6150" />
+          </div>
+          <div>
+            <label>Longitude</label>
+            <input type="number" step="any" id="dtrLng" placeholder="e.g. 77.2100" />
+          </div>
+        </div>
+        <label>Parent Feeder (optional)</label>
+        <select id="dtrFeederSelect"><option value="">(No feeder — standalone DTR)</option></select>
+        <div class="error-text" id="dtrError"></div>
+        <button class="primary add-btn" onclick="addDtr()">+ Add DTR</button>
+
+        <table id="dtrTable">
+          <thead><tr><th>Name</th><th>Feeder</th><th>Dist. to Feeder</th><th>Lat</th><th>Lng</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-note" id="dtrEmptyNote">No DTRs added yet.</div>
+
+        <div class="bulk-section">
+          <h3>Bulk Paste DTRs</h3>
+          <div class="sub">4th column (Feeder Name) is optional — leave it blank for a standalone DTR.</div>
+          <pre>Name, Latitude, Longitude, Feeder Name (optional)
+
+DTR-101, 28.6150, 77.2100, FDR-01
+DTR-102, 28.6200, 77.2200,</pre>
+          <textarea id="dtrBulk" rows="4" placeholder="DTR-101, 28.6150, 77.2100, FDR-01&#10;DTR-102, 28.6200, 77.2200,"></textarea>
+          <button class="secondary add-btn" onclick="bulkAddDtrs()">Parse &amp; Add All DTRs</button>
+          <div class="error-text" id="dtrBulkResult"></div>
+        </div>
+      </div>
+
+      <!-- Consumer -->
+      <div class="card">
+        <h2>Consumer</h2>
+        <div class="sub">Each consumer belongs to one DTR.</div>
+        <label>Consumer Account Number</label>
+        <input type="text" id="consumerAcct" placeholder="e.g. ACC-99231" />
+        <div class="row2">
+          <div>
+            <label>Latitude</label>
+            <input type="number" step="any" id="consumerLat" placeholder="e.g. 28.6161" />
+          </div>
+          <div>
+            <label>Longitude</label>
+            <input type="number" step="any" id="consumerLng" placeholder="e.g. 77.2111" />
+          </div>
+        </div>
+        <label>Parent DTR</label>
+        <select id="consumerDtrSelect"><option value="">-- Select DTR --</option></select>
+        <div class="error-text" id="consumerError"></div>
+        <button class="primary add-btn" onclick="addConsumer()">+ Add Consumer</button>
+
+        <table id="consumerTable">
+          <thead><tr><th>Account #</th><th>DTR</th><th>Dist. to DTR</th><th>Lat</th><th>Lng</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty-note" id="consumerEmptyNote">No consumers added yet.</div>
+
+        <div class="bulk-section">
+          <h3>Bulk Paste Consumers</h3>
+          <div class="sub">DTR Name (4th column) is required and must match a DTR already added above.</div>
+          <pre>Account Number, Latitude, Longitude, DTR Name
+
+ACC-001, 28.6161, 77.2111, DTR-101
+ACC-002, 28.6165, 77.2115, DTR-101</pre>
+          <textarea id="consumerBulk" rows="5" placeholder="ACC-001, 28.6161, 77.2111, DTR-101&#10;ACC-002, 28.6165, 77.2115, DTR-101"></textarea>
+          <button class="secondary add-btn" onclick="bulkAddConsumers()">Parse &amp; Add All Consumers</button>
+          <div class="error-text" id="consumerBulkResult"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="submit-bar">
+      <label style="margin:0; white-space:nowrap;">Network Label (optional)</label>
+      <input type="text" id="networkLabel" placeholder="e.g. Sector-5 Network, Dec 2026" />
+      <button class="primary" onclick="plotAndSave()">Submit & Plot Network ▶</button>
+      <button onclick="clearCurrentEntries()">Clear All Entries</button>
+      <div class="submit-error" id="submitError"></div>
+    </div>
+  </section>
+
+  <!-- MAP PANEL -->
+  <section id="panel-map" class="panel">
+    <div class="map-toolbar">
+      <div class="legend">
+        <span><span class="sw l-feeder"></span>Feeder</span>
+        <span><span class="sw l-dtr"></span>DTR</span>
+        <span><span class="sw l-consumer"></span>Consumer</span>
+        <span>Same color = same branch (a feeder's DTRs+consumers, or a standalone DTR's consumers)</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <label style="margin:0; font-size:12px; white-space:nowrap; font-weight:600;">Map style</label>
+        <select id="baseLayerSelect" onchange="setBaseLayer(this.value)" style="width:auto; min-width:170px;"></select>
+      </div>
+      <div id="mapNetworkLabel" style="font-size:13px; color:var(--muted);"></div>
+    </div>
+    <div id="mapEmptyNote" class="no-map-note" style="display:none;">
+      Nothing plotted yet. Go to "Data Entry", add at least one feeder or DTR, then click "Submit & Plot Network" — or open an entry from "History".
+    </div>
+    <div id="tileWarning" class="no-map-note" style="display:none; background:#fee2e2; border-color:#fca5a5;">
+      Map tiles aren't displaying from the current provider. Pick a different option in "Map style" above — Esri and OpenTopoMap usually work even when OpenStreetMap's own tile servers are rate-limiting or blocking this connection.
+    </div>
+    <div id="googleKeyRow" style="display:none; gap:10px; align-items:center; flex-wrap:wrap; background:#eef2ff; border:1px solid #c7d2fe; border-radius:var(--radius); padding:10px 14px; margin-bottom:12px;">
+      <label style="margin:0; font-size:12.5px; font-weight:600; white-space:nowrap;">Google Maps API Key</label>
+      <input type="text" id="googleApiKeyInput" placeholder="Paste your Google Maps JavaScript API key" style="flex:1; min-width:220px;" />
+      <button class="primary" onclick="applyGoogleApiKey()">Use Key</button>
+      <div style="width:100%; font-size:11.5px; color:var(--muted);">
+        Stored only in this browser, sent only to Google. Needs a Google Cloud project with the "Maps JavaScript API" enabled and billing set up (Google's free monthly credit usually covers light personal use).
+        <span id="googleKeyError" style="color:var(--danger); font-weight:600;"></span>
+      </div>
+    </div>
+    <div id="mapplsKeyRow" style="display:none; gap:10px; align-items:center; flex-wrap:wrap; background:#fff7ed; border:1px solid #fed7aa; border-radius:var(--radius); padding:10px 14px; margin-bottom:12px;">
+      <label style="margin:0; font-size:12.5px; font-weight:600; white-space:nowrap;">Mappls API Key</label>
+      <input type="text" id="mapplsApiKeyInput" placeholder="Paste your Mappls (MapmyIndia) API key" style="flex:1; min-width:220px;" />
+      <button class="primary" onclick="applyMapplsApiKey()">Use Key</button>
+      <div style="width:100%; font-size:11.5px; color:var(--muted);">
+        <b>Experimental / best-effort:</b> Mappls doesn't publish a simple tile URL like Esri does, so this loads their JS SDK and guesses at its Map/Marker/Polyline API from public docs.
+        It may not work — if it fails, the error below will say so (check browser console for detail) rather than failing silently. Stored only in this browser.
+        <span id="mapplsKeyError" style="color:var(--danger); font-weight:600;"></span>
+      </div>
+    </div>
+    <div id="map"></div>
+    <div id="googleMap" style="display:none;"></div>
+    <div id="mapplsMap" style="display:none;"></div>
+  </section>
+
+  <!-- HISTORY PANEL -->
+  <section id="panel-history" class="panel">
+    <h2 style="margin-top:0;">Saved Networks</h2>
+    <div id="historyEmptyNote" class="empty-note">No saved networks yet. Submit a network from "Data Entry" first.</div>
+    <div class="history-list" id="historyList"></div>
+  </section>
+
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ---------- Storage keys ----------
+const STATE_KEY = 'fdrNetwork_currentState_v1';
+const HISTORY_KEY = 'fdrNetwork_history_v1';
+
+// ---------- App state ----------
+let state = { feeders: [], dtrs: [], consumers: [] };
+let history = [];
+
+// ---------- Persistence ----------
+function saveState(){
+  try{ localStorage.setItem(STATE_KEY, JSON.stringify(state)); }
+  catch(e){ console.warn('Could not save current entries to localStorage:', e); }
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STATE_KEY);
+    if(raw) state = JSON.parse(raw);
+  }catch(e){ state = { feeders: [], dtrs: [], consumers: [] }; }
+}
+function saveHistory(){
+  try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+  catch(e){ console.warn('Could not save history to localStorage:', e); }
+}
+function loadHistory(){
+  try{
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if(raw) history = JSON.parse(raw);
+  }catch(e){ history = []; }
+}
+
+// ---------- Helpers ----------
+function uid(){
+  return (crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+}
+function validLat(v){ const n = parseFloat(v); return v !== '' && v !== undefined && !isNaN(n) && n >= -90 && n <= 90; }
+function validLng(v){ const n = parseFloat(v); return v !== '' && v !== undefined && !isNaN(n) && n >= -180 && n <= 180; }
+function feederById(id){ return state.feeders.find(f => f.id === id); }
+function dtrById(id){ return state.dtrs.find(d => d.id === id); }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// Great-circle distance between two lat/long points, in meters.
+function haversineMeters(lat1, lng1, lat2, lng2){
+  const R = 6371000;
+  const toRad = x => x * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat/2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function formatDistance(meters){
+  if(meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(2)} km`;
+}
+
+// Splits one pasted row on tab (preferred, from Excel/Sheets) or comma.
+function splitRow(line){
+  const cols = line.includes('\t') ? line.split('\t') : line.split(',');
+  return cols.map(s => s.trim());
+}
+// Splits pasted multi-line text into non-empty trimmed lines.
+function parseBulkLines(text){
+  return text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+}
+// True if a row's 2nd column looks like a header label rather than a latitude value.
+function looksLikeHeaderRow(cols){
+  const lat = (cols[1] || '').trim();
+  return lat !== '' && isNaN(parseFloat(lat));
+}
+
+// ---------- Tabs ----------
+function switchTab(name){
+  ['entry','map','history'].forEach(n => {
+    document.getElementById('panel-' + n).classList.toggle('active', n === name);
+    document.getElementById('tabBtn-' + n).classList.toggle('active', n === name);
+  });
+  if(name === 'map'){
+    if(activeEngine === 'leaflet' && map){
+      map.invalidateSize();
+      setTimeout(() => map.invalidateSize(), 80);
+    } else if(activeEngine === 'google' && window.google && window.google.maps && gmap){
+      google.maps.event.trigger(gmap, 'resize');
+    }
+  }
+}
+
+// ---------- Feeder ----------
+function addFeeder(){
+  const name = document.getElementById('feederName').value.trim();
+  const lat = document.getElementById('feederLat').value.trim();
+  const lng = document.getElementById('feederLng').value.trim();
+  const errEl = document.getElementById('feederError');
+  errEl.textContent = '';
+
+  if(!name){ errEl.textContent = 'Feeder name is required.'; return; }
+  if(state.feeders.some(f => f.name.toLowerCase() === name.toLowerCase())){ errEl.textContent = 'A feeder with this name already exists.'; return; }
+  if(!validLat(lat)){ errEl.textContent = 'Latitude must be a number between -90 and 90.'; return; }
+  if(!validLng(lng)){ errEl.textContent = 'Longitude must be a number between -180 and 180.'; return; }
+
+  state.feeders.push({ id: uid(), name, lat: parseFloat(lat), lng: parseFloat(lng) });
+  saveState();
+  document.getElementById('feederName').value = '';
+  document.getElementById('feederLat').value = '';
+  document.getElementById('feederLng').value = '';
+  renderAll();
+}
+function removeFeeder(id){
+  const dtrIds = state.dtrs.filter(d => d.feederId === id).map(d => d.id);
+  const dtrCount = dtrIds.length;
+  const consumerCount = state.consumers.filter(c => dtrIds.includes(c.dtrId)).length;
+  if(dtrCount > 0 || consumerCount > 0){
+    if(!confirm(`This feeder has ${dtrCount} DTR(s) and ${consumerCount} consumer(s) under it. Removing it will remove those too. Continue?`)) return;
+  }
+  state.consumers = state.consumers.filter(c => !dtrIds.includes(c.dtrId));
+  state.dtrs = state.dtrs.filter(d => d.feederId !== id);
+  state.feeders = state.feeders.filter(f => f.id !== id);
+  saveState();
+  renderAll();
+}
+
+function bulkAddFeeders(){
+  const resultEl = document.getElementById('feederBulkResult');
+  const lines = parseBulkLines(document.getElementById('feederBulk').value);
+  if(lines.length === 0){ resultEl.className = 'error-text'; resultEl.textContent = 'Paste at least one row first.'; return; }
+
+  let added = 0;
+  const notes = [];
+  lines.forEach((line, idx) => {
+    const cols = splitRow(line);
+    if(idx === 0 && looksLikeHeaderRow(cols)) return; // skip header row silently
+
+    const name = cols[0] || '';
+    const lat = cols[1] || '';
+    const lng = cols[2] || '';
+    const rowNum = idx + 1;
+
+    if(!name){ notes.push(`Row ${rowNum}: missing name — skipped`); return; }
+    if(state.feeders.some(f => f.name.toLowerCase() === name.toLowerCase())){ notes.push(`Row ${rowNum}: "${name}" already exists — skipped`); return; }
+    if(!validLat(lat)){ notes.push(`Row ${rowNum}: invalid latitude — skipped`); return; }
+    if(!validLng(lng)){ notes.push(`Row ${rowNum}: invalid longitude — skipped`); return; }
+
+    state.feeders.push({ id: uid(), name, lat: parseFloat(lat), lng: parseFloat(lng) });
+    added++;
+  });
+
+  saveState();
+  renderAll();
+  document.getElementById('feederBulk').value = '';
+  resultEl.className = notes.length ? 'error-text' : 'success-text';
+  resultEl.textContent = `Added ${added} feeder(s).` + (notes.length ? ' ' + notes.join(' | ') : '');
+}
+
+// ---------- DTR ----------
+function addDtr(){
+  const name = document.getElementById('dtrName').value.trim();
+  const lat = document.getElementById('dtrLat').value.trim();
+  const lng = document.getElementById('dtrLng').value.trim();
+  const feederId = document.getElementById('dtrFeederSelect').value || null;
+  const errEl = document.getElementById('dtrError');
+  errEl.textContent = '';
+
+  if(!name){ errEl.textContent = 'DTR name is required.'; return; }
+  if(state.dtrs.some(d => d.name.toLowerCase() === name.toLowerCase())){ errEl.textContent = 'A DTR with this name already exists.'; return; }
+  if(!validLat(lat)){ errEl.textContent = 'Latitude must be a number between -90 and 90.'; return; }
+  if(!validLng(lng)){ errEl.textContent = 'Longitude must be a number between -180 and 180.'; return; }
+
+  state.dtrs.push({ id: uid(), name, lat: parseFloat(lat), lng: parseFloat(lng), feederId });
+  saveState();
+  document.getElementById('dtrName').value = '';
+  document.getElementById('dtrLat').value = '';
+  document.getElementById('dtrLng').value = '';
+  renderAll();
+}
+function removeDtr(id){
+  const consumerCount = state.consumers.filter(c => c.dtrId === id).length;
+  if(consumerCount > 0){
+    if(!confirm(`This DTR has ${consumerCount} consumer(s) under it. Removing it will remove those too. Continue?`)) return;
+  }
+  state.consumers = state.consumers.filter(c => c.dtrId !== id);
+  state.dtrs = state.dtrs.filter(d => d.id !== id);
+  saveState();
+  renderAll();
+}
+
+function bulkAddDtrs(){
+  const resultEl = document.getElementById('dtrBulkResult');
+  const lines = parseBulkLines(document.getElementById('dtrBulk').value);
+  if(lines.length === 0){ resultEl.className = 'error-text'; resultEl.textContent = 'Paste at least one row first.'; return; }
+
+  let added = 0;
+  const notes = [];
+  lines.forEach((line, idx) => {
+    const cols = splitRow(line);
+    if(idx === 0 && looksLikeHeaderRow(cols)) return; // skip header row silently
+
+    const name = cols[0] || '';
+    const lat = cols[1] || '';
+    const lng = cols[2] || '';
+    const feederName = (cols[3] || '').trim();
+    const rowNum = idx + 1;
+
+    if(!name){ notes.push(`Row ${rowNum}: missing name — skipped`); return; }
+    if(state.dtrs.some(d => d.name.toLowerCase() === name.toLowerCase())){ notes.push(`Row ${rowNum}: "${name}" already exists — skipped`); return; }
+    if(!validLat(lat)){ notes.push(`Row ${rowNum}: invalid latitude — skipped`); return; }
+    if(!validLng(lng)){ notes.push(`Row ${rowNum}: invalid longitude — skipped`); return; }
+
+    let feederId = null;
+    if(feederName){
+      const f = state.feeders.find(x => x.name.toLowerCase() === feederName.toLowerCase());
+      if(!f){ notes.push(`Row ${rowNum}: feeder "${feederName}" not found — added as standalone DTR`); }
+      else feederId = f.id;
+    }
+
+    state.dtrs.push({ id: uid(), name, lat: parseFloat(lat), lng: parseFloat(lng), feederId });
+    added++;
+  });
+
+  saveState();
+  renderAll();
+  document.getElementById('dtrBulk').value = '';
+  resultEl.className = notes.length ? 'error-text' : 'success-text';
+  resultEl.textContent = `Added ${added} DTR(s).` + (notes.length ? ' ' + notes.join(' | ') : '');
+}
+
+// ---------- Consumer ----------
+function addConsumer(){
+  const acct = document.getElementById('consumerAcct').value.trim();
+  const lat = document.getElementById('consumerLat').value.trim();
+  const lng = document.getElementById('consumerLng').value.trim();
+  const dtrId = document.getElementById('consumerDtrSelect').value;
+  const errEl = document.getElementById('consumerError');
+  errEl.textContent = '';
+
+  if(state.dtrs.length === 0){ errEl.textContent = 'Add a DTR first.'; return; }
+  if(!acct){ errEl.textContent = 'Consumer account number is required.'; return; }
+  if(state.consumers.some(c => c.acct.toLowerCase() === acct.toLowerCase())){ errEl.textContent = 'A consumer with this account number already exists.'; return; }
+  if(!dtrId){ errEl.textContent = 'Select the parent DTR.'; return; }
+  if(!validLat(lat)){ errEl.textContent = 'Latitude must be a number between -90 and 90.'; return; }
+  if(!validLng(lng)){ errEl.textContent = 'Longitude must be a number between -180 and 180.'; return; }
+
+  state.consumers.push({ id: uid(), acct, lat: parseFloat(lat), lng: parseFloat(lng), dtrId });
+  saveState();
+  document.getElementById('consumerAcct').value = '';
+  document.getElementById('consumerLat').value = '';
+  document.getElementById('consumerLng').value = '';
+  renderAll();
+}
+function removeConsumer(id){
+  state.consumers = state.consumers.filter(c => c.id !== id);
+  saveState();
+  renderAll();
+}
+
+function bulkAddConsumers(){
+  const resultEl = document.getElementById('consumerBulkResult');
+  const lines = parseBulkLines(document.getElementById('consumerBulk').value);
+  if(lines.length === 0){ resultEl.className = 'error-text'; resultEl.textContent = 'Paste at least one row first.'; return; }
+  if(state.dtrs.length === 0){ resultEl.className = 'error-text'; resultEl.textContent = 'Add at least one DTR first — every consumer needs a parent DTR.'; return; }
+
+  let added = 0;
+  const notes = [];
+  lines.forEach((line, idx) => {
+    const cols = splitRow(line);
+    if(idx === 0 && looksLikeHeaderRow(cols)) return; // skip header row silently
+
+    const acct = cols[0] || '';
+    const lat = cols[1] || '';
+    const lng = cols[2] || '';
+    const dtrName = (cols[3] || '').trim();
+    const rowNum = idx + 1;
+
+    if(!acct){ notes.push(`Row ${rowNum}: missing account number — skipped`); return; }
+    if(state.consumers.some(c => c.acct.toLowerCase() === acct.toLowerCase())){ notes.push(`Row ${rowNum}: "${acct}" already exists — skipped`); return; }
+    if(!validLat(lat)){ notes.push(`Row ${rowNum}: invalid latitude — skipped`); return; }
+    if(!validLng(lng)){ notes.push(`Row ${rowNum}: invalid longitude — skipped`); return; }
+    if(!dtrName){ notes.push(`Row ${rowNum}: missing DTR name — skipped`); return; }
+    const d = state.dtrs.find(x => x.name.toLowerCase() === dtrName.toLowerCase());
+    if(!d){ notes.push(`Row ${rowNum}: DTR "${dtrName}" not found — skipped`); return; }
+
+    state.consumers.push({ id: uid(), acct, lat: parseFloat(lat), lng: parseFloat(lng), dtrId: d.id });
+    added++;
+  });
+
+  saveState();
+  renderAll();
+  document.getElementById('consumerBulk').value = '';
+  resultEl.className = notes.length ? 'error-text' : 'success-text';
+  resultEl.textContent = `Added ${added} consumer(s).` + (notes.length ? ' ' + notes.join(' | ') : '');
+}
+
+// ---------- Rendering: lists + dropdowns ----------
+function renderAll(){
+  renderFeederTable();
+  renderDtrTable();
+  renderConsumerTable();
+  populateFeederSelect();
+  populateDtrSelect();
+}
+
+function renderFeederTable(){
+  const tbody = document.querySelector('#feederTable tbody');
+  tbody.innerHTML = '';
+  state.feeders.forEach(f => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(f.name)}</td><td>${f.lat}</td><td>${f.lng}</td>
+      <td><button class="danger-link" onclick="removeFeeder('${f.id}')">Remove</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('feederEmptyNote').style.display = state.feeders.length ? 'none' : 'block';
+}
+
+function renderDtrTable(){
+  const tbody = document.querySelector('#dtrTable tbody');
+  tbody.innerHTML = '';
+  state.dtrs.forEach(d => {
+    let feederLabel, distLabel;
+    if(!d.feederId){ feederLabel = '— (standalone)'; distLabel = '—'; }
+    else{
+      const f = feederById(d.feederId);
+      feederLabel = f ? escapeHtml(f.name) : '(removed)';
+      distLabel = f ? formatDistance(haversineMeters(f.lat, f.lng, d.lat, d.lng)) : '—';
+    }
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(d.name)}</td><td>${feederLabel}</td><td>${distLabel}</td><td>${d.lat}</td><td>${d.lng}</td>
+      <td><button class="danger-link" onclick="removeDtr('${d.id}')">Remove</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('dtrEmptyNote').style.display = state.dtrs.length ? 'none' : 'block';
+}
+
+function renderConsumerTable(){
+  const tbody = document.querySelector('#consumerTable tbody');
+  tbody.innerHTML = '';
+  state.consumers.forEach(c => {
+    const d = dtrById(c.dtrId);
+    const distLabel = d ? formatDistance(haversineMeters(d.lat, d.lng, c.lat, c.lng)) : '—';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(c.acct)}</td><td>${d ? escapeHtml(d.name) : '(removed)'}</td><td>${distLabel}</td><td>${c.lat}</td><td>${c.lng}</td>
+      <td><button class="danger-link" onclick="removeConsumer('${c.id}')">Remove</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('consumerEmptyNote').style.display = state.consumers.length ? 'none' : 'block';
+}
+
+function populateFeederSelect(){
+  const sel = document.getElementById('dtrFeederSelect');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">(No feeder — standalone DTR)</option>' +
+    state.feeders.map(f => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
+  if(state.feeders.some(f => f.id === current)) sel.value = current;
+}
+
+function populateDtrSelect(){
+  const sel = document.getElementById('consumerDtrSelect');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">-- Select DTR --</option>' +
+    state.dtrs.map(d => {
+      const f = feederById(d.feederId);
+      const label = f ? `${d.name} (Feeder: ${f.name})` : `${d.name} (standalone)`;
+      return `<option value="${d.id}">${escapeHtml(label)}</option>`;
+    }).join('');
+  if(state.dtrs.some(d => d.id === current)) sel.value = current;
+}
+
+function clearCurrentEntries(){
+  if(!confirm('Clear all feeders, DTRs and consumers from the current data-entry form? (Saved history is not affected.)')) return;
+  state = { feeders: [], dtrs: [], consumers: [] };
+  saveState();
+  renderAll();
+}
+
+// ---------- Map ----------
+let map, markersLayer, linesLayer, currentTileLayer;
+let tileErrorCount = 0;
+let activeEngine = 'leaflet'; // 'leaflet' or 'google'
+let lastPlottedNet = null;
+const MAP_STYLE_KEY = 'fdrNetwork_mapStyle_v1';
+const GOOGLE_KEY_STORAGE = 'fdrNetwork_googleApiKey_v1';
+const MAPPLS_KEY_STORAGE = 'fdrNetwork_mapplsApiKey_v1';
+const COLOR_PALETTE = ['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#42d4d4','#f032e6','#9A8B00','#fabed4','#469990','#9A6324','#800000','#aaffc3','#000075'];
+
+// Several free, no-API-key tile providers, plus an optional Google Maps slot that needs the
+// user's own API key. If one provider is rate-limited/blocked (OpenStreetMap's own servers do
+// this sometimes for app/embedded traffic), switch to another from the "Map style" dropdown
+// without losing anything already plotted.
+const TILE_PROVIDERS = {
+  esri_street: {
+    label: 'Esri World Street (default)',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    options: { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
+  },
+  esri_satellite: {
+    label: 'Esri Satellite',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    options: { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
+  },
+  opentopo: {
+    label: 'OpenTopoMap (terrain)',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    options: { maxZoom: 17, subdomains: 'abc', attribution: '&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap' }
+  },
+  osm: {
+    label: 'OpenStreetMap (sometimes blocked)',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    options: { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }
+  },
+  carto_light: {
+    label: 'CARTO Light (needs API key)',
+    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+    options: { maxZoom: 20, subdomains: 'abcd', attribution: '&copy; OpenStreetMap contributors &copy; CARTO' }
+  },
+  google: {
+    label: 'Google Maps (needs your API key)',
+    isGoogle: true
+  },
+  mapmyindia: {
+    label: 'Mappls / MapmyIndia (experimental, needs your API key)',
+    isMappls: true
+  }
+};
+
+function getSavedMapStyle(){
+  try{ return localStorage.getItem(MAP_STYLE_KEY) || 'esri_street'; }
+  catch(e){ return 'esri_street'; }
+}
+function getSavedGoogleKey(){
+  try{ return localStorage.getItem(GOOGLE_KEY_STORAGE) || ''; }
+  catch(e){ return ''; }
+}
+function getSavedMapplsKey(){
+  try{ return localStorage.getItem(MAPPLS_KEY_STORAGE) || ''; }
+  catch(e){ return ''; }
+}
+
+function populateBaseLayerSelect(selected){
+  const sel = document.getElementById('baseLayerSelect');
+  sel.innerHTML = Object.keys(TILE_PROVIDERS).map(k => `<option value="${k}">${TILE_PROVIDERS[k].label}</option>`).join('');
+  sel.value = selected;
+}
+
+function setBaseLayer(key){
+  const provider = TILE_PROVIDERS[key] ? key : 'esri_street';
+  document.getElementById('baseLayerSelect').value = provider;
+  try{ localStorage.setItem(MAP_STYLE_KEY, provider); }
+  catch(e){ /* ignore — style just won't persist across reloads */ }
+
+  if(TILE_PROVIDERS[provider].isGoogle){
+    activeEngine = 'google';
+    document.getElementById('map').style.display = 'none';
+    document.getElementById('mapplsMap').style.display = 'none';
+    document.getElementById('mapplsKeyRow').style.display = 'none';
+    document.getElementById('googleMap').style.display = 'block';
+    document.getElementById('googleKeyRow').style.display = 'flex';
+    document.getElementById('tileWarning').style.display = 'none';
+    const savedKey = getSavedGoogleKey();
+    if(savedKey){
+      document.getElementById('googleApiKeyInput').value = savedKey;
+      ensureGoogleMapsLoaded(savedKey);
+    }
+    if(lastPlottedNet) plotNetwork(lastPlottedNet);
+    return;
+  }
+
+  if(TILE_PROVIDERS[provider].isMappls){
+    activeEngine = 'mappls';
+    document.getElementById('map').style.display = 'none';
+    document.getElementById('googleMap').style.display = 'none';
+    document.getElementById('googleKeyRow').style.display = 'none';
+    document.getElementById('mapplsMap').style.display = 'block';
+    document.getElementById('mapplsKeyRow').style.display = 'flex';
+    document.getElementById('tileWarning').style.display = 'none';
+    const savedKey = getSavedMapplsKey();
+    if(savedKey){
+      document.getElementById('mapplsApiKeyInput').value = savedKey;
+      ensureMapplsLoaded(savedKey);
+    }
+    if(lastPlottedNet) plotNetwork(lastPlottedNet);
+    return;
+  }
+
+  activeEngine = 'leaflet';
+  document.getElementById('googleMap').style.display = 'none';
+  document.getElementById('googleKeyRow').style.display = 'none';
+  document.getElementById('mapplsMap').style.display = 'none';
+  document.getElementById('mapplsKeyRow').style.display = 'none';
+  document.getElementById('map').style.display = 'block';
+
+  const cfg = TILE_PROVIDERS[provider];
+  if(currentTileLayer) map.removeLayer(currentTileLayer);
+  tileErrorCount = 0;
+  document.getElementById('tileWarning').style.display = 'none';
+
+  currentTileLayer = L.tileLayer(cfg.url, cfg.options);
+  currentTileLayer.on('tileerror', () => {
+    tileErrorCount++;
+    if(tileErrorCount >= 4){ document.getElementById('tileWarning').style.display = 'block'; }
+  });
+  currentTileLayer.addTo(map);
+  map.invalidateSize();
+  if(lastPlottedNet) plotNetwork(lastPlottedNet);
+}
+
+function initMap(){
+  map = L.map('map').setView([22.5, 78.9], 5);
+  markersLayer = L.layerGroup().addTo(map);
+  linesLayer = L.layerGroup().addTo(map);
+  const savedStyle = getSavedMapStyle();
+  populateBaseLayerSelect(savedStyle);
+  setBaseLayer(savedStyle);
+}
+
+// ---------- Google Maps (optional, user-supplied API key) ----------
+let gmap = null;
+let gMarkers = [];
+let gLines = [];
+let gTooltips = [];
+let googleMapReady = false;
+let googleScriptRequested = false;
+let googleScriptLoadedForKey = null;
+
+function applyGoogleApiKey(){
+  const key = document.getElementById('googleApiKeyInput').value.trim();
+  const errEl = document.getElementById('googleKeyError');
+  errEl.textContent = '';
+  if(!key){ errEl.textContent = 'Paste your API key first.'; return; }
+
+  try{ localStorage.setItem(GOOGLE_KEY_STORAGE, key); }
+  catch(e){ /* ignore — key just won't persist across reloads */ }
+
+  if(window.google && window.google.maps && googleScriptLoadedForKey && googleScriptLoadedForKey !== key){
+    // The Google Maps script is already loaded with a different key — it can't be swapped
+    // at runtime, so reload the page; the new key (already saved above) will be picked up.
+    location.reload();
+    return;
+  }
+  ensureGoogleMapsLoaded(key);
+}
+
+function ensureGoogleMapsLoaded(key){
+  if(window.google && window.google.maps){
+    initGoogleMap();
+    return;
+  }
+  if(googleScriptRequested) return;
+  googleScriptRequested = true;
+  googleScriptLoadedForKey = key;
+
+  window.__onGoogleMapsLoaded = function(){
+    initGoogleMap();
+    if(lastPlottedNet) plotNetwork(lastPlottedNet);
+  };
+  const script = document.createElement('script');
+  script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=__onGoogleMapsLoaded`;
+  script.async = true;
+  script.onerror = function(){
+    document.getElementById('googleKeyError').textContent = 'Could not load Google Maps — check the key.';
+    googleScriptRequested = false;
+  };
+  document.head.appendChild(script);
+}
+
+function initGoogleMap(){
+  if(gmap) { googleMapReady = true; return; }
+  gmap = new google.maps.Map(document.getElementById('googleMap'), {
+    center: { lat: 22.5, lng: 78.9 },
+    zoom: 5,
+    mapTypeId: 'roadmap'
+  });
+  googleMapReady = true;
+}
+
+function clearGoogleLayers(){
+  gMarkers.forEach(m => m.setMap(null));
+  gLines.forEach(l => l.setMap(null));
+  gTooltips.forEach(t => t.close());
+  gMarkers = [];
+  gLines = [];
+  gTooltips = [];
+}
+
+function gIcon(shape, color){
+  const base = { fillColor: color, fillOpacity: 1, strokeColor: '#222', strokeWeight: 2 };
+  if(shape === 'feeder') return { path: 'M 0,-9 9,0 0,9 -9,0 Z', ...base };
+  if(shape === 'dtr') return { path: 'M 0,-11 9,9 -9,9 Z', ...base };
+  return { path: google.maps.SymbolPath.CIRCLE, scale: 6, ...base };
+}
+
+function plotNetworkGoogle(net, feederColor, colorForDtr){
+  clearGoogleLayers();
+  const bounds = new google.maps.LatLngBounds();
+
+  net.feeders.forEach(f => {
+    const color = feederColor[f.id];
+    const marker = new google.maps.Marker({ position: { lat: f.lat, lng: f.lng }, map: gmap, icon: gIcon('feeder', color), title: f.name });
+    const info = new google.maps.InfoWindow({ content: `<b>Feeder</b><br>${escapeHtml(f.name)}<br>${f.lat}, ${f.lng}` });
+    marker.addListener('click', () => info.open(gmap, marker));
+    gMarkers.push(marker);
+    bounds.extend(marker.getPosition());
+  });
+
+  net.dtrs.forEach(d => {
+    const color = colorForDtr(d);
+    const marker = new google.maps.Marker({ position: { lat: d.lat, lng: d.lng }, map: gmap, icon: gIcon('dtr', color), title: d.name });
+    const f = d.feederId ? net.feeders.find(x => x.id === d.feederId) : null;
+    const distText = f ? formatDistance(haversineMeters(f.lat, f.lng, d.lat, d.lng)) : null;
+    const info = new google.maps.InfoWindow({ content: `<b>DTR</b><br>${escapeHtml(d.name)}<br>Feeder: ${f ? escapeHtml(f.name) : '(standalone — no feeder)'}${distText ? `<br>Distance to feeder: ${distText}` : ''}<br>${d.lat}, ${d.lng}` });
+    marker.addListener('click', () => info.open(gmap, marker));
+    gMarkers.push(marker);
+    bounds.extend(marker.getPosition());
+    if(f){
+      const line = new google.maps.Polyline({ path: [{ lat: f.lat, lng: f.lng }, { lat: d.lat, lng: d.lng }], strokeColor: color, strokeWeight: 3, strokeOpacity: 0.85, map: gmap });
+      gLines.push(line);
+      attachGoogleLineDistanceTooltip(line, distText);
+    }
+  });
+
+  net.consumers.forEach(c => {
+    const d = net.dtrs.find(x => x.id === c.dtrId);
+    const color = d ? colorForDtr(d) : '#777';
+    const marker = new google.maps.Marker({ position: { lat: c.lat, lng: c.lng }, map: gmap, icon: gIcon('consumer', color), title: c.acct });
+    const distText = d ? formatDistance(haversineMeters(d.lat, d.lng, c.lat, c.lng)) : null;
+    const info = new google.maps.InfoWindow({ content: `<b>Consumer</b><br>Account: ${escapeHtml(c.acct)}<br>DTR: ${d ? escapeHtml(d.name) : '(unknown)'}${distText ? `<br>Distance to DTR: ${distText}` : ''}<br>${c.lat}, ${c.lng}` });
+    marker.addListener('click', () => info.open(gmap, marker));
+    gMarkers.push(marker);
+    bounds.extend(marker.getPosition());
+    if(d){
+      const line = new google.maps.Polyline({ path: [{ lat: d.lat, lng: d.lng }, { lat: c.lat, lng: c.lng }], strokeColor: color, strokeWeight: 1.5, strokeOpacity: 0.8, map: gmap });
+      gLines.push(line);
+      attachGoogleLineDistanceTooltip(line, distText);
+    }
+  });
+
+  if(!bounds.isEmpty()) gmap.fitBounds(bounds, 40);
+}
+
+// Shows the line's length in a small InfoWindow that follows the cursor while hovering it.
+function attachGoogleLineDistanceTooltip(line, distText){
+  if(!distText) return;
+  const tooltip = new google.maps.InfoWindow({
+    content: `<div style="font-size:12px; font-weight:600;">${distText}</div>`,
+    disableAutoPan: true
+  });
+  line.addListener('mouseover', (e) => { tooltip.setPosition(e.latLng); tooltip.open(gmap); });
+  line.addListener('mousemove', (e) => { tooltip.setPosition(e.latLng); });
+  line.addListener('mouseout', () => { tooltip.close(); });
+  gTooltips.push(tooltip);
+}
+
+// ---------- Mappls / MapmyIndia (optional, EXPERIMENTAL best-effort) ----------
+// Mappls doesn't publish a simple tile URL like Esri/OpenTopoMap, and their current public docs
+// don't clearly confirm the Map/Marker/Polyline object API for a vanilla web page. This loads
+// their JS SDK with the user's key and tries the most commonly-referenced API shape
+// (window.mappls.Map / .Marker / .Polyline). Every call is wrapped so a wrong guess shows a
+// clear error here instead of failing silently or throwing an uncaught exception.
+let mmap = null;
+let mMarkers = [];
+let mLines = [];
+let mapplsReady = false;
+let mapplsScriptRequested = false;
+let mapplsScriptLoadedForKey = null;
+
+function showMapplsError(msg){
+  document.getElementById('mapplsKeyError').textContent = msg;
+  console.warn('[Mappls best-effort integration]', msg);
+}
+
+function applyMapplsApiKey(){
+  const key = document.getElementById('mapplsApiKeyInput').value.trim();
+  const errEl = document.getElementById('mapplsKeyError');
+  errEl.textContent = '';
+  if(!key){ errEl.textContent = 'Paste your API key first.'; return; }
+
+  try{ localStorage.setItem(MAPPLS_KEY_STORAGE, key); }
+  catch(e){ /* ignore — key just won't persist across reloads */ }
+
+  if(window.mappls && mapplsScriptLoadedForKey && mapplsScriptLoadedForKey !== key){
+    location.reload();
+    return;
+  }
+  ensureMapplsLoaded(key);
+}
+
+function ensureMapplsLoaded(key){
+  if(window.mappls){ initMapplsMap(); return; }
+  if(mapplsScriptRequested) return;
+  mapplsScriptRequested = true;
+  mapplsScriptLoadedForKey = key;
+
+  window.__onMapplsLoaded = function(){
+    try{
+      initMapplsMap();
+      if(lastPlottedNet) plotNetwork(lastPlottedNet);
+    }catch(e){
+      showMapplsError('Script loaded, but their Map API didn\'t match what this best-effort code expects: ' + e.message + '. Check developer.mappls.com for the current SDK API.');
+    }
+  };
+  const script = document.createElement('script');
+  script.src = `https://apis.mappls.com/advancedmaps/api/${encodeURIComponent(key)}/map_sdk?layer=raster&v=3.0&callback=__onMapplsLoaded`;
+  script.async = true;
+  script.onerror = function(){
+    showMapplsError('Could not load the Mappls script — check the key and that it\'s enabled for Web SDK use in your Mappls console.');
+    mapplsScriptRequested = false;
+  };
+  document.head.appendChild(script);
+}
+
+function initMapplsMap(){
+  if(mmap){ mapplsReady = true; return; }
+  if(!window.mappls || typeof mappls.Map !== 'function'){
+    throw new Error('window.mappls.Map was not found after the script loaded');
+  }
+  mmap = new mappls.Map('mapplsMap', { center: [22.5, 78.9], zoom: 5 });
+  mapplsReady = true;
+}
+
+function clearMapplsLayers(){
+  mMarkers.forEach(m => { try{ (m.remove ? m.remove() : m.setMap && m.setMap(null)); }catch(e){} });
+  mLines.forEach(l => { try{ (l.remove ? l.remove() : l.setMap && l.setMap(null)); }catch(e){} });
+  mMarkers = [];
+  mLines = [];
+}
+
+function plotNetworkMappls(net, feederColor, colorForDtr){
+  try{
+    clearMapplsLayers();
+
+    net.feeders.forEach(f => {
+      const marker = new mappls.Marker({ map: mmap, position: { lat: f.lat, lng: f.lng }, popupHtml: `<b>Feeder</b><br>${escapeHtml(f.name)}` });
+      mMarkers.push(marker);
+    });
+
+    net.dtrs.forEach(d => {
+      const f = d.feederId ? net.feeders.find(x => x.id === d.feederId) : null;
+      const distText = f ? formatDistance(haversineMeters(f.lat, f.lng, d.lat, d.lng)) : null;
+      const marker = new mappls.Marker({ map: mmap, position: { lat: d.lat, lng: d.lng }, popupHtml: `<b>DTR</b><br>${escapeHtml(d.name)}<br>Feeder: ${f ? escapeHtml(f.name) : '(standalone)'}${distText ? `<br>Distance: ${distText}` : ''}` });
+      mMarkers.push(marker);
+      if(f && typeof mappls.Polyline === 'function'){
+        const color = colorForDtr(d);
+        const line = new mappls.Polyline({ map: mmap, path: [{ lat: f.lat, lng: f.lng }, { lat: d.lat, lng: d.lng }], strokeColor: color, strokeWeight: 3 });
+        mLines.push(line);
+      }
+    });
+
+    net.consumers.forEach(c => {
+      const d = net.dtrs.find(x => x.id === c.dtrId);
+      const distText = d ? formatDistance(haversineMeters(d.lat, d.lng, c.lat, c.lng)) : null;
+      const marker = new mappls.Marker({ map: mmap, position: { lat: c.lat, lng: c.lng }, popupHtml: `<b>Consumer</b><br>${escapeHtml(c.acct)}<br>DTR: ${d ? escapeHtml(d.name) : '(unknown)'}${distText ? `<br>Distance: ${distText}` : ''}` });
+      mMarkers.push(marker);
+      if(d && typeof mappls.Polyline === 'function'){
+        const color = colorForDtr(d);
+        const line = new mappls.Polyline({ map: mmap, path: [{ lat: d.lat, lng: d.lng }, { lat: c.lat, lng: c.lng }], strokeColor: color, strokeWeight: 1.5 });
+        mLines.push(line);
+      }
+    });
+
+    const allPoints = [...net.feeders, ...net.dtrs, ...net.consumers].map(p => [p.lat, p.lng]);
+    if(allPoints.length && typeof mmap.fitBounds === 'function'){
+      mmap.fitBounds(allPoints);
+    }
+    document.getElementById('mapplsKeyError').textContent = '';
+  }catch(e){
+    showMapplsError('Plotting on the Mappls map failed: ' + e.message + ' — their Marker/Polyline API likely differs from what this best-effort code guessed.');
+  }
+}
+
+function feederIconHtml(color){ return `<div style="width:16px;height:16px;background:${color};border:2px solid #222;transform:rotate(45deg);box-shadow:0 0 2px rgba(0,0,0,.4);"></div>`; }
+function dtrIconHtml(color){ return `<div style="width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:15px solid ${color};filter:drop-shadow(0 0 1px #222);"></div>`; }
+function consumerIconHtml(color){ return `<div style="width:11px;height:11px;border-radius:50%;background:${color};border:2px solid #222;"></div>`; }
+
+function makeIcon(html, w, h, ax, ay){
+  return L.divIcon({ className: '', html, iconSize: [w,h], iconAnchor: [ax,ay] });
+}
+
+function plotNetworkLeaflet(net, feederColor, colorForDtr){
+  markersLayer.clearLayers();
+  linesLayer.clearLayers();
+
+  const allPoints = [];
+
+  net.feeders.forEach(f => {
+    const color = feederColor[f.id];
+    const marker = L.marker([f.lat, f.lng], { icon: makeIcon(feederIconHtml(color), 16, 16, 8, 8) });
+    marker.bindPopup(`<b>Feeder</b><br>${escapeHtml(f.name)}<br>${f.lat}, ${f.lng}`);
+    markersLayer.addLayer(marker);
+    allPoints.push([f.lat, f.lng]);
+  });
+
+  net.dtrs.forEach(d => {
+    const color = colorForDtr(d);
+    const marker = L.marker([d.lat, d.lng], { icon: makeIcon(dtrIconHtml(color), 16, 15, 8, 15) });
+    const f = d.feederId ? net.feeders.find(x => x.id === d.feederId) : null;
+    const distText = f ? formatDistance(haversineMeters(f.lat, f.lng, d.lat, d.lng)) : null;
+    marker.bindPopup(`<b>DTR</b><br>${escapeHtml(d.name)}<br>Feeder: ${f ? escapeHtml(f.name) : '(standalone — no feeder)'}${distText ? `<br>Distance to feeder: ${distText}` : ''}<br>${d.lat}, ${d.lng}`);
+    markersLayer.addLayer(marker);
+    allPoints.push([d.lat, d.lng]);
+    if(f){
+      const line = L.polyline([[f.lat, f.lng], [d.lat, d.lng]], { color, weight: 3, opacity: 0.85 });
+      line.bindTooltip(distText, { sticky: true, className: 'distance-tooltip' });
+      linesLayer.addLayer(line);
+    }
+  });
+
+  net.consumers.forEach(c => {
+    const d = net.dtrs.find(x => x.id === c.dtrId);
+    const color = d ? colorForDtr(d) : '#777';
+    const marker = L.marker([c.lat, c.lng], { icon: makeIcon(consumerIconHtml(color), 11, 11, 5, 5) });
+    const distText = d ? formatDistance(haversineMeters(d.lat, d.lng, c.lat, c.lng)) : null;
+    marker.bindPopup(`<b>Consumer</b><br>Account: ${escapeHtml(c.acct)}<br>DTR: ${d ? escapeHtml(d.name) : '(unknown)'}${distText ? `<br>Distance to DTR: ${distText}` : ''}<br>${c.lat}, ${c.lng}`);
+    markersLayer.addLayer(marker);
+    allPoints.push([c.lat, c.lng]);
+    if(d){
+      const line = L.polyline([[d.lat, d.lng], [c.lat, c.lng]], { color, weight: 1.5, opacity: 0.8, dashArray: '4,4' });
+      line.bindTooltip(distText, { sticky: true, className: 'distance-tooltip' });
+      linesLayer.addLayer(line);
+    }
+  });
+
+  if(allPoints.length){
+    map.fitBounds(allPoints, { padding: [40, 40] });
+  }
+}
+
+// A "branch" is either a Feeder (with its DTRs+consumers) or a standalone DTR (with its consumers).
+// Each branch gets its own color from the palette, assigned in order. Rendering itself is
+// delegated to whichever engine (Leaflet or Google Maps) is currently active.
+function plotNetwork(net){
+  lastPlottedNet = net;
+  if(!map) initMap();
+
+  const emptyNote = document.getElementById('mapEmptyNote');
+  if(!net || (net.feeders.length === 0 && net.dtrs.length === 0)){
+    emptyNote.style.display = 'block';
+    document.getElementById('mapNetworkLabel').textContent = '';
+    markersLayer.clearLayers();
+    linesLayer.clearLayers();
+    clearGoogleLayers();
+    clearMapplsLayers();
+    return;
+  }
+  emptyNote.style.display = 'none';
+  document.getElementById('mapNetworkLabel').textContent = net.label ? `Showing: ${net.label}` : '';
+
+  let colorIdx = 0;
+  const feederColor = {};
+  net.feeders.forEach(f => { feederColor[f.id] = COLOR_PALETTE[colorIdx % COLOR_PALETTE.length]; colorIdx++; });
+
+  const standaloneDtrColor = {};
+  net.dtrs.forEach(d => {
+    if(!d.feederId){ standaloneDtrColor[d.id] = COLOR_PALETTE[colorIdx % COLOR_PALETTE.length]; colorIdx++; }
+  });
+
+  function colorForDtr(d){
+    if(d.feederId && feederColor[d.feederId]) return feederColor[d.feederId];
+    return standaloneDtrColor[d.id] || '#777';
+  }
+
+  if(activeEngine === 'google'){
+    if(googleMapReady) plotNetworkGoogle(net, feederColor, colorForDtr);
+    // else: nothing to draw yet — it will redraw once the API key loads successfully
+  } else if(activeEngine === 'mappls'){
+    if(mapplsReady) plotNetworkMappls(net, feederColor, colorForDtr);
+    // else: nothing to draw yet — it will redraw once the API key loads successfully
+  } else {
+    plotNetworkLeaflet(net, feederColor, colorForDtr);
+  }
+}
+
+// ---------- Submit & History ----------
+function plotAndSave(){
+  const errEl = document.getElementById('submitError');
+  errEl.textContent = '';
+
+  if(state.feeders.length === 0 && state.dtrs.length === 0){
+    errEl.textContent = 'Add at least one feeder or DTR before plotting.';
+    return;
+  }
+
+  const labelInput = document.getElementById('networkLabel').value.trim();
+  const label = labelInput || `Network ${new Date().toLocaleString()}`;
+
+  const snapshot = {
+    id: uid(),
+    label,
+    timestamp: Date.now(),
+    feeders: JSON.parse(JSON.stringify(state.feeders)),
+    dtrs: JSON.parse(JSON.stringify(state.dtrs)),
+    consumers: JSON.parse(JSON.stringify(state.consumers))
+  };
+
+  history.unshift(snapshot);
+  saveHistory();
+  renderHistoryList();
+
+  document.getElementById('networkLabel').value = '';
+
+  switchTab('map');
+  plotNetwork(snapshot);
+}
+
+function renderHistoryList(){
+  const list = document.getElementById('historyList');
+  list.innerHTML = '';
+  document.getElementById('historyEmptyNote').style.display = history.length ? 'none' : 'block';
+
+  history.forEach(net => {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    const date = new Date(net.timestamp).toLocaleString();
+    div.innerHTML = `
+      <div class="meta">
+        <b>${escapeHtml(net.label)}</b>
+        <span>${date} &middot; ${net.feeders.length} feeder(s), ${net.dtrs.length} DTR(s), ${net.consumers.length} consumer(s)</span>
+      </div>
+      <div class="history-actions">
+        <button onclick="loadFromHistory('${net.id}')">Load on Map</button>
+        <button class="danger-link" onclick="deleteFromHistory('${net.id}')">Delete</button>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+function loadFromHistory(id){
+  const net = history.find(h => h.id === id);
+  if(!net) return;
+  switchTab('map');
+  plotNetwork(net);
+}
+
+function deleteFromHistory(id){
+  if(!confirm('Delete this saved network from history? This cannot be undone.')) return;
+  history = history.filter(h => h.id !== id);
+  saveHistory();
+  renderHistoryList();
+}
+
+// ---------- Init ----------
+window.addEventListener('DOMContentLoaded', () => {
+  loadState();
+  loadHistory();
+  renderAll();
+  renderHistoryList();
+  initMap();
+  document.getElementById('mapEmptyNote').style.display = 'block';
+});
+</script>
+</body>
+</html>
